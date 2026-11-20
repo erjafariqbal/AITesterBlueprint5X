@@ -1,0 +1,21 @@
+{
+  "name": "wingify-playwright-framework",
+  "version": "1.0.0",
+  "description": "Enterprise-level Playwright TypeScript automation framework for Wingify.com login page",
+  "scripts": {
+    "test": "npx playwright test",
+    "test:headed": "npx playwright test --headed",
+    "test:ui": "npx playwright test --ui",
+    "test:debug": "npx playwright test --debug",
+    "allure:generate": "npx allure generate allure-results --clean -o allure-report",
+    "allure:open": "npx allure open allure-report",
+    "allure:report": "npm run allure:generate && npm run allure:open"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "allure-playwright": "^3.0.0",
+    "allure-commandline": "^2.30.0",
+    "dotenv": "^16.4.7"
+  }
+}
+
