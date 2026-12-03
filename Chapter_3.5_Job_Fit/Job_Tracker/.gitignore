@@ -1,0 +1,9 @@
+node_modules
+dist
+*.local
+.vercel
+# personal data exported from the app
+job-tracker-backup-*.json
+Job_Tracker_Report_*.pdf
+.env*
+!.env.example
