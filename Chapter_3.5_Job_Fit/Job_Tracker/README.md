@@ -1,6 +1,8 @@
 # Job Tracker
 
 A local-first Kanban board for job applications, with follow-up tracking, reports and Google Drive resume storage.
+
+New here? Open the clickable [design walkthrough (PDF)](docs/design/Job_Tracker_Walkthrough.pdf) or browse the [screens](docs/design/).
 Job data stays in your browser (IndexedDB). Google Drive is optional and stores resumes plus a backup.
 
 ## Run locally
