@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { LoaderCircle, Upload } from 'lucide-react'
 import { useData } from '../store'
 import { Modal, Segmented, SourceChip, useLastValue } from '../ui'
-import { STATUSES, safeUrl } from '../lib/jobs'
+import { DEFAULT_ROUND, ROUNDS, STATUSES, safeUrl } from '../lib/jobs'
 
 function Row({ id, label, error, children }) {
   return (
@@ -111,10 +111,18 @@ function FormBody({ initial, onClose }) {
           <div className="px-4 py-3">
             <p className="row-label mb-2">Status</p>
             <div className="-mx-1 overflow-x-auto px-1 pb-1">
-              <Segmented small label="Status" value={form.status} onChange={(status) => setForm((f) => ({ ...f, status }))}
+              <Segmented small label="Status" value={form.status}
+                onChange={(status) => setForm((f) => ({ ...f, status, round: status === 'inprogress' && !ROUNDS.includes(f.round) ? DEFAULT_ROUND : f.round }))}
                 options={STATUSES.map((s) => ({ value: s.id, label: s.title }))} />
             </div>
           </div>
+          {form.status === 'inprogress' && (
+            <Row id="jf-round" label="Round">
+              <select id="jf-round" className="row-input" value={form.round || DEFAULT_ROUND} onChange={set('round')}>
+                {ROUNDS.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </Row>
+          )}
         </div>
 
         <div className="ios-group">

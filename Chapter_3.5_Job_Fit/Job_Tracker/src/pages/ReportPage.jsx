@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, FileDown, LoaderCircle, RotateCcw } fr
 import { useData } from '../store'
 import { Segmented, useUi } from '../ui'
 import { PRESETS, agoLabel, daysBetween, fmtDateTime, fmtDay, fmtRange, inRange, presetLabel, rangeFor, todayKey } from '../lib/dates'
-import { STATUS, STATUSES, hasApplied, reachedStages } from '../lib/jobs'
+import { RESPONDED_STAGES, ROUNDS, STATUS, STATUSES, hasApplied, reachedStages, statusLabel } from '../lib/jobs'
 import { exportReportPdf } from '../lib/pdf'
 
 const DEFAULTS = { preset: 'last30', from: '', to: '', company: '', keyword: '', hiddenStatuses: [], hiddenResumes: [], salary: 'all' }
@@ -65,6 +65,7 @@ export default function ReportPage() {
   const total = matched.length
   const stageCounts = STATUSES.map((s) => ({ ...s, count: matched.filter((j) => j.status === s.id).length }))
   const maxCount = Math.max(1, ...stageCounts.map((s) => s.count))
+  const roundCounts = ROUNDS.map((round) => ({ round, count: matched.filter((j) => j.status === 'inprogress' && j.round === round).length }))
 
   const resumeRows = useMemo(() => {
     const groups = new Map()
@@ -77,7 +78,7 @@ export default function ReportPage() {
       const reached = appliedJobs.map(reachedStages)
       const interviews = list.filter((j) => reachedStages(j).has('interview')).length
       const offers = list.filter((j) => reachedStages(j).has('offer')).length
-      const responded = reached.filter((r) => r.has('interview') || r.has('offer')).length
+      const responded = reached.filter((r) => RESPONDED_STAGES.some((s) => r.has(s))).length
       return {
         key,
         name: key === NO_RESUME ? 'No resume' : resumesById[key].name,
@@ -96,7 +97,7 @@ export default function ReportPage() {
       role: j.role,
       resume: resumeName(resumeKey(j)) === 'No resume' ? '—' : resumeName(resumeKey(j)),
       dateApplied: j.dateApplied,
-      status: STATUS[j.status].title,
+      status: statusLabel(j),
       statusId: j.status,
       days: daysBetween(j.dateApplied, todayKey()),
       salary: j.salary || '—',
@@ -139,6 +140,7 @@ export default function ReportPage() {
         filters: describeFilters(),
         summary: stageCounts.map((s) => ({ title: s.title, count: s.count, pct: pct(s.count, total) })),
         total,
+        rounds: roundCounts,
         resumes: resumeRows,
         jobs: rows.map((r) => ({ ...r, date: fmtDay(r.dateApplied) })),
         fileName: `Job_Tracker_Report_${range.from}_${range.to}.pdf`,
@@ -265,6 +267,20 @@ export default function ReportPage() {
             </ul>
           </Panel>
         </div>
+
+        <Panel title="In Progress by Round">
+          <table className="data-table w-full max-w-lg text-sm" data-testid="round-table">
+            <thead><tr><th>Round</th><th className="text-right">Count</th></tr></thead>
+            <tbody>
+              {roundCounts.map((r) => (
+                <tr key={r.round}>
+                  <td>{r.round}</td>
+                  <td className="text-right tabular-nums">{r.count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
 
         <Panel title="Resume Performance">
           {resumeRows.length ? (

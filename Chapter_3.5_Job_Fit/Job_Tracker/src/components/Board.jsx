@@ -29,14 +29,14 @@ function Column({ status, jobs, draggingId, onAdd, onEdit, onFollowUp }) {
   const c = status.color
   return (
     <section ref={setNodeRef} data-column={status.id} aria-label={`${status.title}: ${jobs.length} jobs`}
-      className="glass flex w-[272px] shrink-0 flex-col overflow-hidden rounded-[24px] transition-shadow duration-200 xl:w-auto xl:min-w-0 xl:flex-1"
+      className="glass flex w-[272px] shrink-0 flex-col overflow-hidden rounded-[24px] transition-shadow duration-200 xl:w-auto xl:min-w-[188px] xl:flex-1"
       style={isOver ? { boxShadow: `0 0 0 2px ${c}, 0 0 40px -6px ${c}` } : undefined}>
-      <header className="flex items-center gap-2 px-4 pb-2.5 pt-3" style={{ background: `radial-gradient(130% 160% at 0% 0%, ${c}40, transparent 65%)` }}>
+      <header className="flex items-center gap-2 px-4 pb-2.5 pt-3 xl:gap-1.5 xl:px-3.5" style={{ background: `radial-gradient(130% 160% at 0% 0%, ${c}40, transparent 65%)` }}>
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c, boxShadow: `0 0 10px ${c}` }} aria-hidden="true" />
-        <h2 className="truncate text-[15px] font-semibold">{status.title}</h2>
+        <h2 className="truncate text-[15px] font-semibold xl:text-[14px]">{status.title}</h2>
         <span data-testid="count" className="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
           style={{ background: `${c}30`, border: `1px solid ${c}60` }}>{jobs.length}</span>
-        <button className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10"
+        <button className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-full xl:h-6 xl:w-6 hover:bg-black/5 dark:hover:bg-white/10"
           aria-label={`Add job to ${status.title}`} onClick={() => onAdd(status.id)}>
           <Plus size={16} aria-hidden="true" />
         </button>

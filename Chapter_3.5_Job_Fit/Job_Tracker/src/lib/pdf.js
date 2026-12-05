@@ -8,7 +8,7 @@ const clean = (value) => String(value ?? '')
   .replace(/[“”]/g, '"')
   .replace(/[^\x00-\xFF]/g, '?')
 
-export async function exportReportPdf({ subtitle, generated, filters, summary, total, resumes, jobs, fileName }) {
+export async function exportReportPdf({ subtitle, generated, filters, summary, total, rounds, resumes, jobs, fileName }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   const margin = 40
@@ -67,6 +67,9 @@ export async function exportReportPdf({ subtitle, generated, filters, summary, t
 
   heading('Summary')
   table(['Stage', 'Count', '% of Total'], summary.map((r) => [r.title, r.count, r.pct]), ['Total', total, total ? '100%' : '0%'])
+
+  heading('In Progress by Round')
+  table(['Round', 'Count'], rounds.map((r) => [r.round, r.count]))
 
   heading('Resume Performance')
   table(['Resume', 'Applied', 'Interviews', 'Offers', 'Interview Rate'],

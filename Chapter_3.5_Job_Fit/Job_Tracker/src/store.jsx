@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import * as db from './lib/db'
 import * as drive from './lib/drive'
 import { fmtDateTime, todayKey } from './lib/dates'
-import { finalizeJob, makeBackup, normalizeJob, normalizeResume, parseBackup } from './lib/jobs'
+import { ROUNDS, finalizeJob, makeBackup, normalizeJob, normalizeResume, parseBackup } from './lib/jobs'
 import { useUi } from './ui'
 
 const DataContext = createContext(null)
@@ -103,6 +103,12 @@ export function DataProvider({ children }) {
   const moveJob = (id, status) => {
     const prev = latest.current.jobs.find((j) => j.id === id)
     if (prev && prev.status !== status) saveJob({ ...prev, status })
+  }
+
+  // Changing the round of an In Progress job; finalizeJob records it in the status history.
+  const setRound = (id, round) => {
+    const prev = latest.current.jobs.find((j) => j.id === id)
+    if (prev && prev.status === 'inprogress' && ROUNDS.includes(round) && prev.round !== round) saveJob({ ...prev, round })
   }
 
   const deleteJob = async (job) => {
@@ -346,7 +352,7 @@ export function DataProvider({ children }) {
 
   const value = {
     ready, jobs, resumes, resumesById, settings, dark, toggleTheme,
-    saveJob, moveJob, deleteJob, addFollowUpComment,
+    saveJob, moveJob, setRound, deleteJob, addFollowUpComment,
     driveState, hasClientId: drive.hasClientId, connectDrive, disconnectDrive, backupNow, restoreFromDrive,
     uploadResume, renameResume, deleteResume, exportJson, importFile,
   }

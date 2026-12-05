@@ -5,11 +5,18 @@ export const STATUSES = [
   { id: 'applied', title: 'Applied', color: '#0A84FF' },
   { id: 'followup', title: 'Follow-up', color: '#FF9F0A' },
   { id: 'interview', title: 'Interview', color: '#64D2FF' },
+  { id: 'inprogress', title: 'In Progress', color: '#5E5CE6' },
   { id: 'offer', title: 'Offer', color: '#30D158' },
   { id: 'rejected', title: 'Rejected', color: '#FF453A' },
 ]
 export const STATUS = Object.fromEntries(STATUSES.map((s) => [s.id, s]))
-const APPLIED_STAGES = ['applied', 'followup', 'interview', 'offer', 'rejected']
+const APPLIED_STAGES = ['applied', 'followup', 'interview', 'inprogress', 'offer', 'rejected']
+// Stages that count as a response from the employer.
+export const RESPONDED_STAGES = ['interview', 'inprogress', 'offer']
+
+export const ROUNDS = ['HR Round', 'First Round', 'Technical 1', 'Technical 2', 'On Hold', 'Final Round']
+export const DEFAULT_ROUND = 'HR Round'
+export const statusLabel = (job) => (job.status === 'inprogress' && job.round ? `In Progress · ${job.round}` : STATUS[job.status].title)
 
 export const FOLLOW_UP_STATUSES = ['Email sent', 'Follow-up sent', 'In discussion', 'Waiting for reply', 'Call scheduled', 'Other']
 
@@ -54,13 +61,16 @@ export const hasApplied = (job) => APPLIED_STAGES.some((s) => reachedStages(job)
 
 export const newDraft = (status = 'applied') => ({
   company: '', role: '', url: '', followUpLink: '', resumeId: '', dateApplied: todayKey(),
-  salary: '', notes: '', status, statusHistory: [], followUpLog: [],
+  salary: '', notes: '', status, round: '', statusHistory: [], followUpLog: [],
 })
 
 // Applies the history and follow-up rules when a job is created, edited or moved.
 export function finalizeJob(prev, draft, now = new Date()) {
   const at = now.toISOString()
   const job = { ...draft, updatedAt: now.getTime() }
+  // A job entering In Progress without a round starts at HR Round. The round is kept after it leaves.
+  if (job.status === 'inprogress' && !ROUNDS.includes(job.round)) job.round = DEFAULT_ROUND
+  const entry = (status) => (status === 'inprogress' ? { status, round: job.round, at } : { status, at })
 
   if (!prev) {
     job.id = crypto.randomUUID()
@@ -71,16 +81,18 @@ export function finalizeJob(prev, draft, now = new Date()) {
       // A backdated application counts on the day it was applied, not the day it was entered.
       job.statusHistory.push({ status: 'applied', at: job.dateApplied < todayKey() ? noonOf(job.dateApplied) : at })
     }
-    if (job.status !== 'applied') job.statusHistory.push({ status: job.status, at })
+    if (job.status !== 'applied') job.statusHistory.push(entry(job.status))
   } else {
     job.statusHistory = prev.statusHistory
     job.followUpLog = prev.followUpLog
     if (prev.status !== job.status) {
-      job.statusHistory = [...prev.statusHistory, { status: job.status, at }]
+      job.statusHistory = [...prev.statusHistory, entry(job.status)]
       // Leaving Wishlist means applying now, unless the date was changed by hand.
       if (prev.status === 'wishlist' && job.dateApplied === prev.dateApplied && job.dateApplied < todayKey()) {
         job.dateApplied = todayKey()
       }
+    } else if (job.status === 'inprogress' && prev.round !== job.round) {
+      job.statusHistory = [...prev.statusHistory, entry('inprogress')]
     }
   }
 
@@ -111,7 +123,7 @@ export function normalizeJob(raw) {
   const status = STATUS[raw.status] ? raw.status : 'wishlist'
   const createdAt = Number(raw.createdAt) || Date.now()
   let statusHistory = Array.isArray(raw.statusHistory)
-    ? raw.statusHistory.filter((h) => STATUS[h?.status] && isIso(h.at)).map((h) => ({ status: h.status, at: h.at }))
+    ? raw.statusHistory.filter((h) => STATUS[h?.status] && isIso(h.at)).map((h) => ({ status: h.status, ...(ROUNDS.includes(h.round) ? { round: h.round } : {}), at: h.at }))
     : []
   if (!statusHistory.length) statusHistory = [{ status, at: new Date(createdAt).toISOString() }]
   const followUpLink = safeUrl(text(raw.followUpLink))
@@ -125,6 +137,7 @@ export function normalizeJob(raw) {
     salary: text(raw.salary),
     notes: text(raw.notes),
     status,
+    round: ROUNDS.includes(raw.round) ? raw.round : status === 'inprogress' ? DEFAULT_ROUND : '',
     statusHistory,
     followUpLink,
     followUpLinkAddedAt: followUpLink ? (isIso(raw.followUpLinkAddedAt) ? raw.followUpLinkAddedAt : new Date().toISOString()) : '',

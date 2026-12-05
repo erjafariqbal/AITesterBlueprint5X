@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { useData } from '../store'
 import { Segmented } from '../ui'
 import { fmtRange, inRange, rangeFor } from '../lib/dates'
-import { STATUS } from '../lib/jobs'
+import { RESPONDED_STAGES, STATUS } from '../lib/jobs'
 
 const PERIODS = [
   { value: 'today', label: 'Today' },
@@ -21,15 +21,16 @@ export default function SummaryStrip() {
   // Jobs that moved into a stage during the period, from their status history.
   const movedInto = (stage) => jobs.filter((j) => j.statusHistory.some((h) => h.status === stage && inRange(h.at, range))).length
   const applied = movedInto('applied')
-  const interviews = movedInto('interview')
-  const offers = movedInto('offer')
+  // Response rate: jobs that reached Interview, In Progress or Offer during the period, each counted once.
+  const responded = jobs.filter((j) => j.statusHistory.some((h) => RESPONDED_STAGES.includes(h.status) && inRange(h.at, range))).length
   const tiles = [
     { label: 'Applied', value: applied, color: STATUS.applied.color },
     { label: 'Follow-ups', value: movedInto('followup'), color: STATUS.followup.color },
-    { label: 'Interviews', value: interviews, color: STATUS.interview.color },
-    { label: 'Offers', value: offers, color: STATUS.offer.color },
+    { label: 'Interviews', value: movedInto('interview'), color: STATUS.interview.color },
+    { label: 'In Progress', value: movedInto('inprogress'), color: STATUS.inprogress.color },
+    { label: 'Offers', value: movedInto('offer'), color: STATUS.offer.color },
     { label: 'Rejected', value: movedInto('rejected'), color: STATUS.rejected.color },
-    { label: 'Response rate', value: applied ? `${Math.round(((interviews + offers) / applied) * 100)}%` : '—', color: '#8E8E93' },
+    { label: 'Response rate', value: applied ? `${Math.round((responded / applied) * 100)}%` : '—', color: '#8E8E93' },
   ]
 
   return (
@@ -42,7 +43,7 @@ export default function SummaryStrip() {
           <button className="btn" onClick={() => navigate('/report')}>View Report<ChevronRight size={15} aria-hidden="true" /></button>
         </div>
       </div>
-      <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {tiles.map((t) => (
           <div key={t.label} className="glass-strong rounded-[18px] px-3.5 py-2.5" data-testid={`tile-${t.label}`}>
             <dt className="muted flex items-center gap-1.5 text-xs font-medium">
