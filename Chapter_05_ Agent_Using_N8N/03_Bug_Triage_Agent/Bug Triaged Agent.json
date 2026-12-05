@@ -1,0 +1,290 @@
+{
+  "name": "Bug Triaged Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -144,
+        0
+      ],
+      "id": "76961107-564d-49e7-95d2-918957542108",
+      "name": "When chat message received",
+      "webhookId": "f2408d30-6226-494d-8821-00ae71f9efaa"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "73bfcd3d-47e4-4301-bc63-66d4857e4003",
+              "name": "jiraTicket",
+              "value": "={{ ($json.chatInput.toUpperCase().match(/(JIRA|BUG$json.chatInput|TESTING|$json.chatInputVWO)-\\d+/) || [''])[0].replace(/^[A-Z]+/, 'JIRA') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        80,
+        0
+      ],
+      "id": "17171695-3f46-4d58-9f37-b7eb5c85c544",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "issueKey": "={{ $json.jiraTicket }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        304,
+        0
+      ],
+      "id": "7521cc10-3ef5-41cf-90de-398a910a30e8",
+      "name": "Get an issue",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "jntQMFfoTDmfwtPw",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Jira Ticket : {{ $json.key }}\n\nTittle: {{ $json.fields.summary }}\n\nDescription : {{ $json.fields.description }}\n\n",
+        "options": {
+          "systemMessage": "Based on the Jira Ticket, Tittle, Description give me the Response in  json with keys\n\n{\n\"Severity\" : \"\" ,\n\"Priority\" : \"\",\n\"Comments\" : \"\"\n}\n\nin the comment add the gaps you think\n\nMake sure the comments are simple, don't add anything like /n and more, normal text string without special chars"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        528,
+        0
+      ],
+      "id": "52252b21-b71d-4b38-a242-3508d25cf5b4",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        400,
+        208
+      ],
+      "id": "ea7a59d2-ec7c-4432-a9d9-cdca09a49451",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        544,
+        208
+      ],
+      "id": "a523cf6c-d682-4168-8027-2245040dc315",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d66f6106-d055-497a-b3ec-d2468fc593f0",
+              "name": "jiraTicket",
+              "value": "={{ $('Get an issue').item.json.key }}",
+              "type": "string"
+            },
+            {
+              "id": "5999a942-b9c8-404c-9c1a-0e3354eca801",
+              "name": "Comments",
+              "value": "={{$json.output.parseJson().Comments.toJsonString()}}",
+              "type": "string"
+            },
+            {
+              "id": "72b3dd60-3933-47a7-aaa1-383ad29072ab",
+              "name": "Severity",
+              "value": "={{ $json.output.parseJson().Severity.toJsonString()}}",
+              "type": "string"
+            },
+            {
+              "id": "7cd3c304-53be-47d8-b080-4ae3a7d0e2bb",
+              "name": "Priority",
+              "value": "={{$json.output.parseJson().Priority.toJsonString()}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        816,
+        -16
+      ],
+      "id": "1e7cd810-3ad7-47da-b607-a2cab0ac5441",
+      "name": "Fetch Jira Ticket"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://jafariqbal.atlassian.net/rest/api/3/issue/{{ $('Get an issue').item.json.key }}/comment ",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "jiraSoftwareCloudApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "authorization",
+              "value": "Basic <JIRA_BASIC_AUTH>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"body\": {\n    \"type\": \"doc\",\n    \"version\": 1,\n    \"content\": [\n      {\n        \"type\": \"paragraph\",\n        \"content\": [\n          {\n            \"type\": \"text\",\n            \"text\": {{ $json.Comments }}\n          }\n        ]\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        -16
+      ],
+      "id": "93f1a244-af57-491f-acb2-593029be7e96",
+      "name": "Update Jira Ticket",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "jntQMFfoTDmfwtPw",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Get an issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get an issue": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Fetch Jira Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Jira Ticket": {
+      "main": [
+        [
+          {
+            "node": "Update Jira Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "06f678fe-9faa-4274-b175-7aa098237346",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6311b9f4fd82683ecfd05786032acac659c6f2a549874213c9497ca9a8139e77"
+  },
+  "nodeGroups": [],
+  "id": "Ird8WBeBOfIS60oU",
+  "tags": []
+}

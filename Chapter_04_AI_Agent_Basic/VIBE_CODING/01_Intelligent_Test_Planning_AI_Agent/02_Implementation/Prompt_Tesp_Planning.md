@@ -70,14 +70,14 @@ Do NOT:
 ### E — Example
 **Illustrative user input:**
 ```text
-Jira issue ID: QA-123
+Jira issue ID: JIRA-123
 ```
 
 **Expected interaction:**
 ```text
-1. The user enters QA-123 and submits the request.
+1. The user enters JIRA-123 and submits the request.
 2. The frontend displays a loading state.
-3. The backend retrieves QA-123 using the configured Jira connection.
+3. The backend retrieves JIRA-123 using the configured Jira connection.
 4. The backend generates a test plan following the supplied template.
 5. The frontend displays the generated plan with its source Jira issue reference.
 ```
@@ -150,3 +150,4 @@ Finish with a concise implementation report listing:
 
 ### T — Tone
 Be technical, clear, and concise. Prioritize working implementation and actionable documentation. State assumptions and limitations explicitly.
+

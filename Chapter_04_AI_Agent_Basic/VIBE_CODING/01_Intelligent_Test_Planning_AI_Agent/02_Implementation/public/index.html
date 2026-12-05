@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jira Test Plan Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+  :root {
+    --primary: #6262E4;
+    --primary-h: #4F4FD0;
+    --accent: #7D72D6;
+    --bg: #EEEEFE;
+    --glow-light: #BBBFFA;
+    --glow-strong: #9094EA;
+    --heading: #1E1E3F;
+    --body: #4A4A68;
+    --muted: #9A9AB5;
+    --card: #FFFFFF;
+    --card-border: rgba(98,98,228,0.12);
+    --card-shadow: 0 10px 30px rgba(98,98,228,0.10);
+    --ok: #16a34a;
+    --err: #dc2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font: 15px/1.6 'Inter', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Background glows */
+  .glow-center {
+    position: fixed; top: 5%; left: 50%; transform: translateX(-50%);
+    width: 700px; height: 700px;
+    background: radial-gradient(circle, var(--glow-light) 0%, transparent 65%);
+    pointer-events: none; z-index: 0; opacity: 0.45;
+  }
+  .glow-left {
+    position: fixed; top: 25%; left: -120px;
+    width: 450px; height: 450px;
+    background: radial-gradient(circle, var(--glow-strong) 0%, transparent 65%);
+    pointer-events: none; z-index: 0; opacity: 0.25;
+  }
+  .glow-right {
+    position: fixed; top: 40%; right: -120px;
+    width: 450px; height: 450px;
+    background: radial-gradient(circle, var(--glow-strong) 0%, transparent 65%);
+    pointer-events: none; z-index: 0; opacity: 0.25;
+  }
+
+  /* Header */
+  header {
+    background: rgba(255,255,255,0.78);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(98,98,228,0.18);
+    padding: 0 28px;
+    display: flex; align-items: center; gap: 16px;
+    height: 62px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  header h1 {
+    font-size: 17px; font-weight: 700;
+    flex: 1; color: var(--heading);
+    letter-spacing: -0.01em;
+  }
+
+  /* Nav pill tabs */
+  nav {
+    display: flex;
+    background: rgba(98,98,228,0.08);
+    border-radius: 999px;
+    padding: 3px; gap: 2px;
+  }
+  nav button {
+    background: none; border: none; cursor: pointer;
+    padding: 6px 20px; border-radius: 999px;
+    font-size: 14px; color: var(--muted); font-weight: 500;
+    transition: all 0.2s ease;
+    font-family: 'Inter', sans-serif;
+  }
+  nav button.active {
+    background: var(--primary); color: #fff;
+    box-shadow: 0 2px 10px rgba(98,98,228,0.35);
+  }
+  nav button:not(.active):hover { color: var(--primary); background: rgba(98,98,228,0.08); }
+
+  main {
+    max-width: 860px; margin: 36px auto;
+    padding: 0 16px;
+    position: relative; z-index: 1;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 18px; padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+  }
+  .card-header {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 11px; font-weight: 600;
+    color: var(--accent);
+    text-transform: uppercase; letter-spacing: .1em;
+  }
+  .card-actions { display: flex; gap: 8px; }
+
+  /* Inputs */
+  .input-row { display: flex; gap: 10px; }
+  input[type=text], input[type=password], input[type=url] {
+    width: 100%; padding: 11px 16px;
+    border: 1.5px solid rgba(98,98,228,0.14);
+    border-radius: 12px; font-size: 15px;
+    outline: none; background: #F8F8FF;
+    color: var(--heading);
+    font-family: 'Inter', sans-serif;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  input::placeholder { color: var(--muted); }
+  input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(98,98,228,0.12);
+  }
+  input.input-error {
+    border-color: var(--err);
+    box-shadow: 0 0 0 3px rgba(220,38,38,0.1);
+  }
+  label {
+    display: block; font-size: 13px; font-weight: 500;
+    margin-bottom: 6px; color: var(--muted);
+  }
+  .field { margin-bottom: 16px; }
+
+  /* Buttons */
+  button.btn {
+    background: var(--primary); color: #fff;
+    border: none; cursor: pointer;
+    padding: 11px 24px; border-radius: 999px;
+    font-size: 14px; font-weight: 600;
+    font-family: 'Inter', sans-serif;
+    transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(98,98,228,0.3);
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  button.btn:hover {
+    background: var(--primary-h);
+    box-shadow: 0 6px 20px rgba(98,98,228,0.4);
+    transform: translateY(-1px);
+  }
+  button.btn:active { transform: translateY(0); }
+  button.btn:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+  button.btn.secondary {
+    background: #fff; color: var(--primary);
+    border: 1.5px solid var(--card-border);
+    box-shadow: 0 2px 8px rgba(98,98,228,0.08);
+    padding: 8px 16px; font-size: 13px;
+  }
+  button.btn.secondary:hover {
+    background: #F8F8FF;
+    border-color: rgba(98,98,228,0.28);
+    box-shadow: 0 4px 12px rgba(98,98,228,0.14);
+    transform: translateY(-1px);
+  }
+  button.btn.secondary:active { transform: translateY(0); }
+  button.btn.secondary:disabled { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .status { font-size: 13px; margin-top: 8px; min-height: 18px; }
+  .ok  { color: var(--ok); }
+  .err { color: var(--err); }
+
+  .inline-error {
+    color: var(--err); font-size: 13px;
+    margin-top: 8px; display: none;
+  }
+  .inline-error.visible { display: block; }
+
+  /* Summary bar */
+  #summary-bar {
+    background: linear-gradient(135deg, rgba(98,98,228,0.07), rgba(125,114,214,0.05));
+    border: 1px solid var(--card-border);
+    border-radius: 10px; padding: 10px 16px;
+    margin-bottom: 16px;
+    display: none; gap: 20px; flex-wrap: wrap; align-items: center;
+    font-size: 13px;
+  }
+  #summary-bar.visible { display: flex; }
+  .summary-item { display: flex; align-items: center; gap: 6px; }
+  .summary-label { color: var(--muted); font-weight: 500; }
+  .summary-value { color: var(--heading); font-weight: 600; }
+
+  /* Output */
+  #output { min-height: 300px; line-height: 1.75; color: var(--body); }
+
+  /* Markdown inside output */
+  #output h1 { font-size: 20px; color: var(--heading); margin: 1.2em 0 .5em; font-weight: 700; }
+  #output h3 { font-size: 14px; color: var(--accent); margin: .9em 0 .3em; font-weight: 600; }
+  #output table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
+  #output th, #output td { border: 1px solid rgba(98,98,228,0.15); padding: 8px 12px; text-align: left; }
+  #output th { background: #F8F8FF; font-weight: 600; color: var(--heading); }
+  #output blockquote {
+    border-left: 3px solid var(--primary);
+    background: #F8F8FF; border-radius: 0 8px 8px 0;
+    padding: 10px 14px; color: var(--muted); margin: 10px 0;
+  }
+  #output hr { border: none; border-top: 1px solid var(--card-border); margin: 16px 0; }
+  #output p { margin: .5em 0; }
+  #output code { background: #F8F8FF; padding: 2px 6px; border-radius: 4px; font-size: 13px; color: var(--accent); }
+  #output ul, #output ol { padding-left: 22px; margin: 6px 0; }
+  #output li { margin: 3px 0; }
+
+  /* Collapsible sections */
+  .collapsible-section {
+    border: 1px solid var(--card-border);
+    border-radius: 12px; margin: 10px 0; overflow: hidden;
+  }
+  .collapsible-header {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px; cursor: pointer;
+    background: #F8F8FF; user-select: none;
+    transition: background 0.2s;
+  }
+  .collapsible-header:hover { background: rgba(98,98,228,0.06); }
+  .collapsible-title { font-size: 15px; font-weight: 600; color: var(--heading); }
+  .collapsible-chevron {
+    color: var(--muted); font-size: 11px;
+    transition: transform 0.2s; flex-shrink: 0;
+  }
+  .collapsible-section.open .collapsible-chevron { transform: rotate(180deg); }
+  .collapsible-body { padding: 16px; display: none; }
+  .collapsible-section.open .collapsible-body { display: block; }
+
+  /* Placeholder */
+  .placeholder {
+    color: var(--muted); font-size: 15px;
+    text-align: center; padding: 60px 20px;
+  }
+
+  /* Spinner */
+  .spinner {
+    display: inline-block; width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.35);
+    border-top-color: #fff; border-radius: 50%;
+    animation: spin .6s linear infinite; flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Skeleton shimmer */
+  .skeleton {
+    background: linear-gradient(90deg, #ececff 25%, #ddddf8 50%, #ececff 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 6px; height: 14px; margin-bottom: 10px;
+  }
+  .skeleton.w-90 { width: 90%; }
+  .skeleton.w-70 { width: 70%; }
+  .skeleton.w-50 { width: 50%; }
+  .skeleton.h-10 { height: 10px; margin-bottom: 6px; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* Fade-slide in */
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .fade-in { animation: fadeSlideIn 0.4s ease forwards; }
+
+  /* Toast */
+  #toast-container {
+    position: fixed; top: 74px; right: 20px;
+    z-index: 999; display: flex; flex-direction: column; gap: 8px;
+  }
+  .toast {
+    background: #fff; border-radius: 10px;
+    padding: 12px 16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.11);
+    display: flex; align-items: center; gap: 10px;
+    font-size: 14px; font-weight: 500;
+    min-width: 240px; max-width: 340px;
+    border-left: 4px solid var(--primary);
+    color: var(--heading);
+    animation: slideInRight 0.3s ease;
+  }
+  .toast.error  { border-color: var(--err); }
+  .toast.success { border-color: var(--ok); }
+  @keyframes slideInRight {
+    from { opacity: 0; transform: translateX(20px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes slideOutRight {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(20px); }
+  }
+
+  .radio-row { display: flex; gap: 20px; margin-bottom: 16px; }
+  .radio-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; color: var(--body); }
+
+  /* PDF hidden container */
+  #pdf-content { display: none; position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+
+<div class="glow-center"></div>
+<div class="glow-left"></div>
+<div class="glow-right"></div>
+<div id="toast-container"></div>
+
+<!-- First-run setup banner -->
+<div id="setup-banner" style="display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+  z-index:200;background:#fff;border:1.5px solid var(--card-border);border-radius:14px;
+  padding:14px 20px;box-shadow:0 8px 28px rgba(98,98,228,0.18);
+  align-items:center;gap:14px;font-size:14px;color:var(--heading);max-width:480px;width:calc(100% - 32px);">
+  <span>⚙️</span>
+  <span style="flex:1;">No credentials configured yet — open <strong>Settings</strong> to enter your Jira &amp; LLM keys.</span>
+  <button class="btn" style="padding:8px 16px;font-size:13px;" onclick="show('settings')">Open Settings</button>
+</div>
+
+<header>
+  <h1>🧪 Jira Test Plan Generator</h1>
+  <nav>
+    <button class="active" onclick="show('main')">Test Plan</button>
+    <button onclick="show('settings')">Settings</button>
+  </nav>
+</header>
+
+<!-- MAIN PAGE -->
+<main id="main">
+  <div class="card">
+    <div class="card-header"><h2>Generate</h2></div>
+    <div class="input-row">
+      <input type="text" id="issueId" placeholder="Jira Issue ID — e.g. QA-123"
+             onkeydown="if(event.key==='Enter')generate()"
+             oninput="clearInputError()">
+      <button class="btn" id="genBtn" onclick="generate()">Generate</button>
+    </div>
+    <div class="inline-error" id="inputError">Please enter a valid Jira Issue ID (e.g. QA-123).</div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+      <button class="btn secondary" id="clearBtn" onclick="clearAll()">✕ Clear</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Test Plan</h2>
+      <div class="card-actions">
+        <button class="btn secondary" id="copyBtn" onclick="copyPlan()" disabled>⎘ Copy</button>
+        <button class="btn secondary" id="pdfBtn" onclick="downloadPdf()" disabled>↓ Download PDF</button>
+      </div>
+    </div>
+    <div id="summary-bar">
+      <div class="summary-item">
+        <span class="summary-label">Jira ID:</span>
+        <span class="summary-value" id="sum-id"></span>
+      </div>
+      <div class="summary-item">
+        <span class="summary-label">Title:</span>
+        <span class="summary-value" id="sum-title"></span>
+      </div>
+      <div class="summary-item">
+        <span class="summary-label">Generated:</span>
+        <span class="summary-value" id="sum-date"></span>
+      </div>
+    </div>
+    <div id="output">
+      <div class="placeholder">Enter a Jira issue ID above and click Generate.</div>
+    </div>
+  </div>
+</main>
+
+<!-- SETTINGS PAGE -->
+<main id="settings" style="display:none">
+  <div class="card">
+    <div class="card-header"><h2>Jira Connection</h2></div>
+    <div class="field"><label>Jira URL</label><input type="url" id="jiraUrl" placeholder="https://your-domain.atlassian.net"></div>
+    <div class="field"><label>Email</label><input type="text" id="jiraEmail" placeholder="you@example.com"></div>
+    <div class="field"><label>API Token</label><input type="password" id="jiraToken" placeholder="Your Jira API token"></div>
+    <button class="btn secondary" onclick="testJira()">Test Connection</button>
+    <div class="status" id="jiraStatus"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2>LLM Configuration</h2></div>
+    <div class="radio-row">
+      <label><input type="radio" name="llm" value="groq" onchange="toggleLLM()"> Groq.com</label>
+      <label><input type="radio" name="llm" value="ollama" onchange="toggleLLM()"> Ollama (local)</label>
+    </div>
+    <div id="groqFields">
+      <div class="field"><label>Groq API Key</label><input type="password" id="groqKey" placeholder="gsk_..."></div>
+    </div>
+    <div id="ollamaFields" style="display:none">
+      <div class="field"><label>Ollama URL</label><input type="url" id="ollamaUrl" placeholder="http://localhost:11434"></div>
+      <div class="field"><label>Model</label><input type="text" id="ollamaModel" placeholder="llama3"></div>
+    </div>
+    <button class="btn secondary" onclick="testLLM()">Test LLM</button>
+    <div class="status" id="llmStatus"></div>
+  </div>
+
+  <button class="btn" onclick="saveSettings()">Save Settings</button>
+  <div class="status" id="saveStatus"></div>
+</main>
+
+<div id="pdf-content"></div>
+
+<script>
+let currentPlan = '';
+let currentIssueKey = '';
+let currentSummary = '';
+
+const LS_KEY = 'jiraTestPlanConfig';
+
+function lsGet() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch { return {}; }
+}
+function lsSet(obj) {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(obj)); } catch {}
+}
+
+// Re-apply localStorage settings to server on every page load (handles Vercel cold starts).
+async function initSettings() {
+  const stored = lsGet();
+  if (stored.jiraUrl || stored.groqKey) {
+    try {
+      await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(stored),
+      });
+    } catch {}
+  }
+  // Show setup banner if nothing is configured at all.
+  const s = await fetch('/api/settings').then(r => r.json()).catch(() => ({}));
+  if (!s.jiraUrl && !stored.jiraUrl) {
+    const banner = document.getElementById('setup-banner');
+    if (banner) banner.style.display = 'flex';
+  }
+}
+
+// ---- Toast ----
+function toast(msg, type = 'info') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  t.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(() => {
+    t.style.animation = 'slideOutRight 0.3s ease forwards';
+    setTimeout(() => t.remove(), 300);
+  }, 3500);
+}
+
+// ---- Input validation ----
+function validateJiraId(id) {
+  return /^[A-Za-z][A-Za-z0-9]+-\d+$/.test(id);
+}
+function clearInputError() {
+  document.getElementById('inputError').classList.remove('visible');
+  document.getElementById('issueId').classList.remove('input-error');
+}
+
+// ---- Skeleton loader ----
+function showSkeleton() {
+  document.getElementById('output').innerHTML = `
+    <div style="padding:4px 0;">
+      <div class="skeleton w-70" style="height:20px;margin-bottom:18px;"></div>
+      <div class="skeleton w-90"></div><div class="skeleton h-10 w-70"></div>
+      <div class="skeleton h-10 w-90" style="margin-bottom:18px;"></div>
+      <div class="skeleton w-50" style="height:16px;margin-bottom:10px;"></div>
+      <div class="skeleton w-90 h-10"></div><div class="skeleton w-70 h-10"></div>
+      <div class="skeleton w-90 h-10" style="margin-bottom:18px;"></div>
+      <div class="skeleton w-50" style="height:16px;margin-bottom:10px;"></div>
+      <div class="skeleton w-90 h-10"></div><div class="skeleton w-50 h-10"></div>
+    </div>`;
+}
+
+// ---- Build collapsible DOM from parsed markdown HTML ----
+function renderCollapsible(html) {
+  const wrap = document.createElement('div');
+  wrap.className = 'fade-in';
+
+  const temp = document.createElement('div');
+  temp.innerHTML = html;
+
+  let currentSection = null;
+  let currentBody = null;
+
+  for (const child of Array.from(temp.childNodes)) {
+    if (child.nodeName === 'H2') {
+      currentSection = document.createElement('div');
+      currentSection.className = 'collapsible-section open';
+      const captured = currentSection;
+
+      const hdr = document.createElement('div');
+      hdr.className = 'collapsible-header';
+
+      const titleEl = document.createElement('span');
+      titleEl.className = 'collapsible-title';
+      titleEl.textContent = child.textContent;
+
+      const chev = document.createElement('span');
+      chev.className = 'collapsible-chevron';
+      chev.textContent = '▼';
+
+      hdr.appendChild(titleEl);
+      hdr.appendChild(chev);
+      hdr.addEventListener('click', () => captured.classList.toggle('open'));
+
+      currentBody = document.createElement('div');
+      currentBody.className = 'collapsible-body';
+
+      currentSection.appendChild(hdr);
+      currentSection.appendChild(currentBody);
+      wrap.appendChild(currentSection);
+    } else if (currentBody) {
+      currentBody.appendChild(child);
+    } else {
+      wrap.appendChild(child);
+    }
+  }
+
+  return wrap;
+}
+
+// ---- Generate ----
+async function generate() {
+  const id = document.getElementById('issueId').value.trim();
+
+  if (!id || !validateJiraId(id)) {
+    document.getElementById('inputError').classList.add('visible');
+    document.getElementById('issueId').classList.add('input-error');
+    return;
+  }
+  clearInputError();
+
+  const btn = document.getElementById('genBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Generating…';
+  document.getElementById('copyBtn').disabled = true;
+  document.getElementById('pdfBtn').disabled = true;
+  document.getElementById('summary-bar').classList.remove('visible');
+  showSkeleton();
+
+  try {
+    const r = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ issueId: id }),
+    }).then(res => res.json());
+
+    if (r.ok) {
+      currentPlan      = r.testPlan;
+      currentIssueKey  = r.issueKey;
+      currentSummary   = r.summary;
+
+      document.getElementById('sum-id').textContent    = r.issueKey;
+      document.getElementById('sum-title').textContent = r.summary;
+      document.getElementById('sum-date').textContent  = new Date().toLocaleString();
+      document.getElementById('summary-bar').classList.add('visible');
+
+      const output = document.getElementById('output');
+      output.innerHTML = '';
+      output.appendChild(renderCollapsible(marked.parse(r.testPlan)));
+
+      document.getElementById('copyBtn').disabled = false;
+      document.getElementById('pdfBtn').disabled  = false;
+      toast('Test plan generated successfully!', 'success');
+    } else {
+      document.getElementById('output').innerHTML = `<div class="placeholder err">❌ ${r.msg}</div>`;
+      toast(r.msg || 'Failed to generate test plan', 'error');
+    }
+  } catch {
+    document.getElementById('output').innerHTML = '<div class="placeholder err">❌ Network error — is the server running?</div>';
+    toast('Network error — is the server running?', 'error');
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Generate';
+}
+
+// ---- Clear ----
+function clearAll() {
+  document.getElementById('issueId').value = '';
+  clearInputError();
+  document.getElementById('output').innerHTML = '<div class="placeholder">Enter a Jira issue ID above and click Generate.</div>';
+  document.getElementById('summary-bar').classList.remove('visible');
+  document.getElementById('copyBtn').disabled = true;
+  document.getElementById('pdfBtn').disabled  = true;
+  currentPlan = ''; currentIssueKey = ''; currentSummary = '';
+}
+
+// ---- Copy ----
+async function copyPlan() {
+  if (!currentPlan) return;
+  try {
+    await navigator.clipboard.writeText(currentPlan);
+    toast('Test plan copied to clipboard!', 'success');
+  } catch {
+    toast('Copy failed — please copy manually', 'error');
+  }
+}
+
+// ---- Download PDF ----
+function downloadPdf() {
+  if (!currentPlan) return;
+  const dateStr    = new Date().toISOString().split('T')[0];
+  const fileName   = `TestPlan_${currentIssueKey}_${dateStr}.pdf`;
+  const generatedAt = new Date().toLocaleString();
+
+  const planHtml = marked.parse(currentPlan)
+    .replace(/<h1([^>]*)>/g, '<h1$1 style="color:#6262E4;font-size:20px;margin:1.4em 0 .5em;">')
+    .replace(/<h2([^>]*)>/g, '<h2$1 style="color:#6262E4;font-size:17px;margin:1.2em 0 .4em;border-top:1px solid #e8e8f8;padding-top:.8em;">')
+    .replace(/<h3([^>]*)>/g, '<h3$1 style="color:#7D72D6;font-size:15px;margin:1em 0 .3em;">')
+    .replace(/<table([^>]*)>/g, '<table$1 style="border-collapse:collapse;width:100%;margin:12px 0;font-size:13px;">')
+    .replace(/<th([^>]*)>/g, '<th$1 style="border:1px solid #ddd;padding:8px 12px;text-align:left;background:#f8f8ff;font-weight:600;">')
+    .replace(/<td([^>]*)>/g, '<td$1 style="border:1px solid #ddd;padding:8px 12px;text-align:left;">')
+    .replace(/<blockquote([^>]*)>/g, '<blockquote$1 style="border-left:3px solid #6262E4;padding:10px 14px;color:#4A4A68;margin:8px 0;background:#f8f8ff;">');
+
+  const container = document.getElementById('pdf-content');
+  container.innerHTML = `
+    <div style="font-family:'Helvetica Neue',Arial,sans-serif;color:#111;line-height:1.6;padding:0;">
+      <div style="border-bottom:2px solid #6262E4;padding-bottom:14px;margin-bottom:22px;">
+        <h1 style="color:#6262E4;font-size:22px;margin:0 0 6px;font-weight:700;">Test Plan – ${currentIssueKey}</h1>
+        <p style="margin:0;color:#4A4A68;font-size:14px;">${currentSummary}</p>
+        <p style="margin:6px 0 0;color:#9A9AB5;font-size:12px;">Generated: ${generatedAt}</p>
+      </div>
+      ${planHtml}
+    </div>`;
+  container.style.display = 'block';
+
+  html2pdf()
+    .set({
+      margin: [15, 15, 15, 15],
+      filename: fileName,
+      image: { type: 'jpeg', quality: 0.95 },
+      html2canvas: { scale: 2, useCORS: true },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
+    })
+    .from(container)
+    .save()
+    .then(() => {
+      container.style.display = 'none';
+      toast(`PDF saved as ${fileName}`, 'success');
+    })
+    .catch(() => {
+      container.style.display = 'none';
+      toast('PDF export failed', 'error');
+    });
+}
+
+// ---- Navigation ----
+function show(page) {
+  document.getElementById('main').style.display     = page === 'main'     ? '' : 'none';
+  document.getElementById('settings').style.display = page === 'settings' ? '' : 'none';
+  document.querySelectorAll('nav button').forEach((b, i) =>
+    b.classList.toggle('active', (i === 0) === (page === 'main')));
+  if (page === 'settings') loadSettings();
+}
+
+// ---- Settings ----
+async function loadSettings() {
+  const s = await fetch('/api/settings').then(r => r.json()).catch(() => ({}));
+  const ls = lsGet();
+  // Server returns '***' for masked fields — fall back to localStorage for those.
+  const val = (sval, lsval) => (sval && sval !== '***') ? sval : (lsval || '');
+  document.getElementById('jiraUrl').value     = val(s.jiraUrl,     ls.jiraUrl);
+  document.getElementById('jiraEmail').value   = val(s.jiraEmail,   ls.jiraEmail);
+  document.getElementById('jiraToken').value   = s.jiraToken === '***' ? '***' : val(s.jiraToken, ls.jiraToken);
+  document.getElementById('groqKey').value     = s.groqKey   === '***' ? '***' : val(s.groqKey,   ls.groqKey);
+  document.getElementById('ollamaUrl').value   = val(s.ollamaUrl,   ls.ollamaUrl)   || 'http://localhost:11434';
+  document.getElementById('ollamaModel').value = val(s.ollamaModel, ls.ollamaModel) || 'llama3';
+  const provider = s.llmProvider || ls.llmProvider || 'groq';
+  document.querySelectorAll('input[name=llm]').forEach(r => r.checked = r.value === provider);
+  toggleLLM();
+}
+
+function toggleLLM() {
+  const v = document.querySelector('input[name=llm]:checked')?.value;
+  document.getElementById('groqFields').style.display   = v === 'groq'   ? '' : 'none';
+  document.getElementById('ollamaFields').style.display = v === 'ollama' ? '' : 'none';
+}
+
+async function saveSettings() {
+  const llmProvider = document.querySelector('input[name=llm]:checked')?.value || 'groq';
+  const config = {
+    jiraUrl:    document.getElementById('jiraUrl').value,
+    jiraEmail:  document.getElementById('jiraEmail').value,
+    jiraToken:  document.getElementById('jiraToken').value,
+    llmProvider,
+    groqKey:    document.getElementById('groqKey').value,
+    ollamaUrl:  document.getElementById('ollamaUrl').value,
+    ollamaModel:document.getElementById('ollamaModel').value,
+  };
+  // Merge into localStorage — don't overwrite stored tokens with '***' placeholders.
+  const ls = lsGet();
+  const merged = { ...ls, ...config };
+  if (config.jiraToken === '***') merged.jiraToken = ls.jiraToken || '';
+  if (config.groqKey   === '***') merged.groqKey   = ls.groqKey   || '';
+  lsSet(merged);
+
+  await fetch('/api/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config),
+  });
+  document.getElementById('setup-banner').style.display = 'none';
+  const s = document.getElementById('saveStatus');
+  s.textContent = '✓ Saved'; s.className = 'status ok';
+  setTimeout(() => s.textContent = '', 2000);
+  toast('Settings saved', 'success');
+}
+
+// Kick off on every page load — re-hydrates server config from localStorage (handles Vercel cold starts).
+initSettings();
+
+async function testJira() {
+  const el = document.getElementById('jiraStatus');
+  el.textContent = 'Testing…'; el.className = 'status';
+  const r = await fetch('/api/test-jira', { method: 'POST' }).then(res => res.json());
+  el.textContent = r.ok ? `✓ ${r.msg}` : `✗ ${r.msg}`;
+  el.className = 'status ' + (r.ok ? 'ok' : 'err');
+  toast(r.msg, r.ok ? 'success' : 'error');
+}
+
+async function testLLM() {
+  const el = document.getElementById('llmStatus');
+  el.textContent = 'Testing…'; el.className = 'status';
+  const r = await fetch('/api/test-llm', { method: 'POST' }).then(res => res.json());
+  el.textContent = r.ok ? `✓ ${r.msg}` : `✗ ${r.msg}`;
+  el.className = 'status ' + (r.ok ? 'ok' : 'err');
+  toast(r.msg, r.ok ? 'success' : 'error');
+}
+</script>
+</body>
+</html>

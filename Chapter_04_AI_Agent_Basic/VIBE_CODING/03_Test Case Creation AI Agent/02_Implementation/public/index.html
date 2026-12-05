@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test Case Creator</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.3/jspdf.plugin.autotable.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;min-height:100vh;background:linear-gradient(135deg,#f8ddf5 0%,#ebd5f9 25%,#d2e5f8 60%,#bfd5f8 100%);overflow:hidden}
+
+.blob{position:fixed;border-radius:50%;filter:blur(70px);pointer-events:none;z-index:0}
+.b1{width:520px;height:520px;top:-160px;right:280px;background:radial-gradient(circle,rgba(220,180,255,.55),transparent 70%)}
+.b2{width:420px;height:420px;bottom:-110px;right:80px;background:radial-gradient(circle,rgba(160,195,255,.5),transparent 70%)}
+.b3{width:280px;height:280px;bottom:80px;left:180px;background:radial-gradient(circle,rgba(255,208,240,.45),transparent 70%)}
+
+.app{position:relative;z-index:1;display:flex;height:100vh;padding:14px;gap:11px}
+
+.glass{background:rgba(255,255,255,.32);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.58);border-radius:22px}
+
+/* ── Sidebar ── */
+.sidebar{width:70px;display:flex;flex-direction:column;align-items:center;padding:14px 0;flex-shrink:0}
+.orb{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f0c8ff,#9ec0ff 44%,#d0acff 68%,#c5dfff);box-shadow:0 4px 18px rgba(155,100,255,.38),inset 0 -2px 8px rgba(255,255,255,.35);margin-bottom:18px;flex-shrink:0}
+.nav-g{display:flex;flex-direction:column;gap:7px;flex:1}
+.nb{width:42px;height:42px;border-radius:13px;border:none;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:rgba(80,55,130,.55);transition:all .18s}
+.nb:hover{background:rgba(255,255,255,.42);color:#6a4fc8}
+.nb.active{background:#7c6be8;color:#fff;box-shadow:0 4px 12px rgba(124,107,232,.42)}
+.nb svg{width:19px;height:19px}
+.ns{flex:1}
+
+/* ── Main ── */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.results-area{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column}
+.results-area::-webkit-scrollbar{width:4px}
+.results-area::-webkit-scrollbar-thumb{background:rgba(100,80,180,.18);border-radius:2px}
+
+/* States */
+.empty-state,.loading-state,.error-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+.empty-state .ei{font-size:46px;opacity:.5}
+.empty-state h2{font-size:17px;font-weight:500;color:rgba(70,50,130,.7)}
+.empty-state p{font-size:13px;color:rgba(70,50,130,.5);max-width:310px;line-height:1.65}
+.spinner{width:38px;height:38px;border:3px solid rgba(124,107,232,.18);border-top-color:#7c6be8;border-radius:50%;animation:spin .75s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-state p{font-size:13px;color:rgba(70,50,130,.65)}
+.error-state .ei{font-size:34px}
+.error-state p{font-size:13px;color:#b03020;max-width:380px}
+.btn-retry{margin-top:8px;padding:7px 20px;border-radius:20px;border:none;background:rgba(100,80,180,.1);color:#5b48c8;cursor:pointer;font-size:13px;font-weight:500;transition:background .18s}
+.btn-retry:hover{background:rgba(100,80,180,.18)}
+
+/* Results */
+.res-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;gap:10px;flex-wrap:wrap}
+.res-title{font-size:17px;font-weight:600;color:#3a2b78}
+.res-src{font-size:11px;color:rgba(70,50,130,.55);margin-top:3px}
+.dl-btns{display:flex;gap:7px;flex-shrink:0}
+.btn-dl{padding:7px 15px;border-radius:18px;border:none;cursor:pointer;font-size:12px;font-weight:500;display:flex;align-items:center;gap:5px;transition:all .18s;font-family:'Inter',sans-serif}
+.btn-xl{background:rgba(30,145,80,.13);color:#157040;border:1px solid rgba(30,145,80,.28)}
+.btn-xl:hover{background:rgba(30,145,80,.22)}
+.btn-pd{background:rgba(185,55,40,.11);color:#8f2a20;border:1px solid rgba(185,55,40,.23)}
+.btn-pd:hover{background:rgba(185,55,40,.20)}
+.btn-dl svg{width:13px;height:13px}
+
+/* Stats */
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:14px}
+.sc{background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.68);border-radius:14px;padding:11px 12px;text-align:center}
+.sv{font-size:22px;font-weight:700;color:#5540c5}
+.sl{font-size:10px;color:rgba(55,38,110,.55);margin-top:2px;text-transform:uppercase;letter-spacing:.4px}
+
+/* Tabs */
+.tabs{display:flex;gap:3px;margin-bottom:10px;border-bottom:1px solid rgba(100,80,160,.13);padding-bottom:1px}
+.tb{padding:6px 13px;border:none;background:transparent;border-radius:7px 7px 0 0;cursor:pointer;font-size:12px;font-weight:500;color:rgba(55,38,110,.48);transition:all .18s;font-family:'Inter',sans-serif}
+.tb:hover{color:#5540c5;background:rgba(100,80,180,.07)}
+.tb.active{color:#5540c5;border-bottom:2px solid #7c6be8;margin-bottom:-1px}
+
+/* Table */
+.tw{overflow-x:auto}
+table.tct{width:100%;border-collapse:collapse;font-size:11.5px}
+table.tct th{background:rgba(100,80,195,.11);color:#3a2b78;font-weight:600;padding:8px 9px;text-align:left;white-space:nowrap;position:sticky;top:0;z-index:1}
+table.tct td{padding:7px 9px;border-bottom:1px solid rgba(100,80,160,.07);vertical-align:top;max-width:170px;word-break:break-word;color:#2a1e60}
+table.tct tr:hover td{background:rgba(100,80,180,.03)}
+table.tct tr:last-child td{border-bottom:none}
+code{font-size:10.5px;background:rgba(100,80,180,.08);padding:1px 5px;border-radius:4px;color:#4a35a0}
+.badge{display:inline-block;padding:2px 7px;border-radius:9px;font-size:10.5px;font-weight:600;white-space:nowrap}
+.bp0{background:rgba(185,55,40,.11);color:#8f2a20}
+.bp1{background:rgba(225,120,30,.11);color:#b05a18}
+.bp2{background:rgba(35,165,90,.11);color:#1a7840}
+.bp3{background:rgba(45,145,210,.11);color:#1860a0}
+.bpos{background:rgba(35,165,90,.11);color:#1a7840}
+.bneg{background:rgba(185,55,40,.11);color:#8f2a20}
+.bedge{background:rgba(135,65,165,.11);color:#652e80}
+.na{padding:22px;text-align:center;color:rgba(55,38,110,.45);font-style:italic;font-size:13px}
+.rv-box{padding:13px 15px;background:rgba(255,220,90,.1);border:1px solid rgba(195,155,0,.2);border-radius:13px;font-size:12.5px;line-height:1.65;color:#2a1e60}
+.rv-box strong{color:#3a2b78}
+
+/* Input bar */
+.ibar{display:flex;align-items:center;gap:9px;padding:9px 13px;background:rgba(255,255,255,.48);border-top:1px solid rgba(255,255,255,.65);border-radius:0 0 22px 22px;flex-shrink:0}
+.att{width:34px;height:34px;border-radius:50%;border:none;background:rgba(100,80,180,.08);cursor:pointer;display:flex;align-items:center;justify-content:center;color:rgba(70,50,130,.55);flex-shrink:0;transition:background .18s}
+.att:hover{background:rgba(100,80,180,.16);color:#6a4fc8}
+.att svg{width:16px;height:16px}
+.fbadge{display:flex;align-items:center;gap:5px;padding:3px 9px;background:rgba(100,80,180,.1);border-radius:18px;font-size:11px;color:#5540c5;flex-shrink:0}
+.fbadge .rx{cursor:pointer;opacity:.55}
+.fbadge .rx:hover{opacity:1}
+.mi{flex:1;border:none;background:transparent;font-family:'Inter',sans-serif;font-size:13px;color:#3a2b78;outline:none;min-width:0}
+.mi::placeholder{color:rgba(70,50,130,.38)}
+.sb{width:42px;height:42px;border-radius:50%;border:none;background:linear-gradient(135deg,#7c6be8,#5b8de0);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;transition:all .18s;box-shadow:0 4px 11px rgba(124,107,232,.38)}
+.sb:hover{transform:scale(1.06);box-shadow:0 6px 15px rgba(124,107,232,.48)}
+.sb:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.sb svg{width:18px;height:18px}
+
+/* ── Right Panel ── */
+.panel{width:308px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden}
+.phdr{display:flex;align-items:center;gap:11px;padding:18px 18px 14px;border-bottom:1px solid rgba(100,80,180,.1);flex-shrink:0}
+.phi{width:38px;height:38px;background:rgba(100,80,180,.08);border-radius:11px;display:flex;align-items:center;justify-content:center;color:rgba(70,50,130,.65)}
+.phdr h2{font-size:17px;font-weight:600;color:#3a2b78}
+.pbody{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:11px}
+.pbody::-webkit-scrollbar{width:3px}
+.pbody::-webkit-scrollbar-thumb{background:rgba(100,80,180,.18);border-radius:2px}
+
+.scard{background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.68);border-radius:17px;padding:15px}
+.schdr{display:flex;align-items:center;gap:9px;margin-bottom:13px}
+.sci{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.jira-ic{background:#0052cc}
+.llm-ic{background:linear-gradient(135deg,#f093fb,#f5576c,#4facfe)}
+.sc-tt{font-size:14px;font-weight:600;color:#3a2b78}
+.sc-st{font-size:11px;color:rgba(55,38,110,.5)}
+
+.fg{margin-bottom:9px}
+.fl{font-size:10.5px;font-weight:500;color:rgba(55,38,110,.55);margin-bottom:3px;display:block;text-transform:uppercase;letter-spacing:.4px}
+.fi{width:100%;padding:7px 11px;border-radius:9px;border:1px solid rgba(100,80,180,.18);background:rgba(255,255,255,.58);font-family:'Inter',sans-serif;font-size:12.5px;color:#3a2b78;outline:none;transition:border-color .18s}
+.fi:focus{border-color:rgba(124,107,232,.48)}
+
+.rg{display:flex;gap:7px;margin-bottom:9px}
+.ro{flex:1;padding:7px;border-radius:9px;border:1px solid rgba(100,80,180,.18);background:rgba(255,255,255,.4);cursor:pointer;text-align:center;font-size:11.5px;font-weight:500;color:rgba(55,38,110,.55);transition:all .18s;display:flex;align-items:center;justify-content:center;gap:5px}
+.ro.sel{background:rgba(124,107,232,.14);border-color:#7c6be8;color:#5540c5}
+.ro input{display:none}
+
+.ba{width:100%;padding:8px;border-radius:11px;border:none;background:rgba(100,80,180,.09);color:#5540c5;font-family:'Inter',sans-serif;font-size:12.5px;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:all .18s;margin-top:9px}
+.ba:hover{background:rgba(100,80,180,.17)}
+.ba.bsave{background:linear-gradient(135deg,#7c6be8,#5b8de0);color:#fff;margin-top:3px}
+.ba.bsave:hover{opacity:.9}
+.ba svg{width:13px;height:13px}
+
+.sm{margin-top:7px;padding:5px 9px;border-radius:7px;font-size:11.5px;display:none}
+.sm.ok{background:rgba(35,165,90,.11);color:#1a7840;display:block}
+.sm.er{background:rgba(185,55,40,.11);color:#8f2a20;display:block}
+
+/* History */
+.hi{padding:11px 13px;border-radius:13px;border:1px solid rgba(100,80,180,.11);background:rgba(255,255,255,.38);margin-bottom:7px;cursor:default}
+.hi h4{font-size:12.5px;font-weight:500;color:#3a2b78}
+.hi p{font-size:11px;color:rgba(55,38,110,.48);margin-top:2px}
+
+@media(max-width:900px){.panel{display:none}}
+</style>
+</head>
+<body>
+<div class="blob b1"></div>
+<div class="blob b2"></div>
+<div class="blob b3"></div>
+
+<div class="app">
+<!-- Sidebar -->
+<nav class="sidebar glass">
+  <div class="orb"></div>
+  <div class="nav-g">
+    <button class="nb active" id="nb-home" onclick="showV('home')" title="Home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12L12 3l9 9"/><path d="M5 10v9a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1v-9"/></svg>
+    </button>
+    <button class="nb" id="nb-settings" onclick="focusSettings()" title="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    </button>
+    <button class="nb" id="nb-history" onclick="showV('history')" title="History">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+    </button>
+  </div>
+  <div class="ns"></div>
+  <button class="nb" title="Sign out (not implemented)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+  </button>
+</nav>
+
+<!-- Main -->
+<main class="main glass">
+  <div class="results-area" id="vh">
+    <div class="empty-state" id="empty">
+      <div class="ei">🧪</div>
+      <h2>Test Case Creator</h2>
+      <p>Enter a Jira issue ID (e.g. QA-123), paste your requirements, or upload a .txt / .md file to generate structured test cases.</p>
+    </div>
+  </div>
+  <div class="results-area" id="vhi" style="display:none">
+    <div id="hlist"></div>
+  </div>
+  <div class="ibar" id="ibar">
+    <label class="att" title="Attach .txt or .md file">
+      <input type="file" id="fi" accept=".txt,.md" style="display:none" onchange="onFile(this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
+    </label>
+    <div id="fbadge" class="fbadge" style="display:none">
+      <span id="fname"></span>
+      <span class="rx" onclick="clrFile()">✕</span>
+    </div>
+    <input class="mi" id="mi" placeholder="Enter Jira ID (e.g. QA-123) or paste requirements..." onkeydown="if(event.key==='Enter')gen()">
+    <button class="sb" id="sb" onclick="gen()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+    </button>
+  </div>
+</main>
+
+<!-- Right Panel -->
+<aside class="panel glass" id="rpanel">
+  <div class="phdr">
+    <div class="phi">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    </div>
+    <h2>Settings</h2>
+  </div>
+  <div class="pbody">
+    <!-- JIRA -->
+    <div class="scard">
+      <div class="schdr">
+        <div class="sci jira-ic">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M11.53 2l-9.47 9.46 4 4 5.47-5.46 5.47 5.46 4-4z"/></svg>
+        </div>
+        <div>
+          <div class="sc-tt">JIRA Connection</div>
+          <div class="sc-st">Token, Email, URL</div>
+        </div>
+      </div>
+      <div class="fg"><label class="fl">Jira URL</label><input class="fi" id="sju" placeholder="https://yourorg.atlassian.net"></div>
+      <div class="fg"><label class="fl">Email</label><input class="fi" id="sje" type="email" placeholder="you@example.com"></div>
+      <div class="fg"><label class="fl">API Token</label><input class="fi" id="sjt" type="password" placeholder="••••••••"></div>
+      <button class="ba" onclick="testJira(this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Test Connection
+      </button>
+      <div class="sm" id="jst"></div>
+    </div>
+
+    <!-- LLM -->
+    <div class="scard">
+      <div class="schdr">
+        <div class="sci llm-ic"><span>🤖</span></div>
+        <div>
+          <div class="sc-tt">LLM Configuration</div>
+          <div class="sc-st">Groq.com or Ollama</div>
+        </div>
+      </div>
+      <div class="rg">
+        <label class="ro sel" id="og" onclick="selP('groq')"><input type="radio" name="prov" value="groq">Groq.com</label>
+        <label class="ro" id="oo" onclick="selP('ollama')"><input type="radio" name="prov" value="ollama">Ollama</label>
+      </div>
+      <div id="gcfg">
+        <div class="fg"><label class="fl">Groq API Key</label><input class="fi" id="sgk" type="password" placeholder="gsk_..."></div>
+        <div class="fg"><label class="fl">Model</label><input class="fi" id="sgm" placeholder="llama-3.3-70b-versatile"></div>
+      </div>
+      <div id="ocfg" style="display:none">
+        <div class="fg"><label class="fl">Ollama URL</label><input class="fi" id="sou" placeholder="http://localhost:11434"></div>
+        <div class="fg"><label class="fl">Model</label><input class="fi" id="som" placeholder="llama3"></div>
+      </div>
+      <button class="ba" onclick="testLLM(this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Test LLM
+      </button>
+      <div class="sm" id="lst"></div>
+    </div>
+
+    <button class="ba bsave" onclick="saveSets()">Save Settings</button>
+    <div class="sm" id="sst"></div>
+  </div>
+</aside>
+</div>
+
+<script>
+let curData = null;
+let selFile = null;
+
+// ── View switching ──────────────────────────────
+function showV(v) {
+  document.getElementById('vh').style.display = v === 'home' ? 'flex' : 'none';
+  document.getElementById('vhi').style.display = v === 'history' ? 'flex' : 'none';
+  document.getElementById('ibar').style.display = v === 'history' ? 'none' : 'flex';
+  ['nb-home','nb-settings','nb-history'].forEach(id => document.getElementById(id)?.classList.remove('active'));
+  document.getElementById('nb-' + (v === 'home' ? 'home' : 'history'))?.classList.add('active');
+  if (v === 'history') loadHist();
+}
+function focusSettings() {
+  ['nb-home','nb-settings','nb-history'].forEach(id => document.getElementById(id)?.classList.remove('active'));
+  document.getElementById('nb-settings').classList.add('active');
+  const p = document.getElementById('rpanel');
+  p.style.outline = '2px solid rgba(124,107,232,.5)';
+  setTimeout(() => p.style.outline = '', 1200);
+  p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ── File ───────────────────────────────────────
+function onFile(el) {
+  const f = el.files[0];
+  if (!f) return;
+  if (f.size > 5 * 1024 * 1024) { alert('File too large (max 5MB)'); el.value = ''; return; }
+  selFile = f;
+  document.getElementById('fname').textContent = f.name;
+  document.getElementById('fbadge').style.display = 'flex';
+  document.getElementById('mi').value = '';
+  document.getElementById('mi').placeholder = 'File attached — press send to generate';
+}
+function clrFile() {
+  selFile = null;
+  document.getElementById('fi').value = '';
+  document.getElementById('fbadge').style.display = 'none';
+  document.getElementById('mi').placeholder = 'Enter Jira ID (e.g. QA-123) or paste requirements...';
+}
+
+// ── Generate ───────────────────────────────────
+async function gen() {
+  const text = document.getElementById('mi').value.trim();
+  if (!selFile && !text) { alert('Enter a Jira ID, paste requirements, or attach a file.'); return; }
+  document.getElementById('sb').disabled = true;
+  setState('loading');
+  try {
+    let res;
+    if (selFile) {
+      const fd = new FormData(); fd.append('file', selFile);
+      res = await fetch('/api/generate', { method: 'POST', body: fd });
+    } else if (/^[A-Z]+-\d+$/i.test(text)) {
+      res = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jiraId: text }) });
+    } else {
+      res = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    }
+    const r = await res.json();
+    if (!r.ok) setState('error', r.msg || 'Generation failed');
+    else { curData = r.data; renderRes(r.data); }
+  } catch { setState('error', 'Network error — make sure the server is running.'); }
+  finally { document.getElementById('sb').disabled = false; }
+}
+
+// ── States ─────────────────────────────────────
+function setState(s, msg) {
+  const a = document.getElementById('vh');
+  if (s === 'loading') a.innerHTML = `<div class="loading-state"><div class="spinner"></div><p>Generating test cases…</p></div>`;
+  else if (s === 'error') a.innerHTML = `<div class="error-state"><div class="ei">⚠️</div><p>${esc(msg)}</p><button class="btn-retry" onclick="resetHome()">Try again</button></div>`;
+}
+function resetHome() {
+  document.getElementById('vh').innerHTML = `<div class="empty-state" id="empty"><div class="ei">🧪</div><h2>Test Case Creator</h2><p>Enter a Jira issue ID (e.g. QA-123), paste your requirements, or upload a .txt / .md file to generate structured test cases.</p></div>`;
+}
+
+// ── Render results ─────────────────────────────
+let curTab = 'ui';
+function renderRes(d) {
+  const ui = Array.isArray(d.uiTestCases) ? d.uiTestCases.length : 0;
+  const api = Array.isArray(d.apiTestCases) ? d.apiTestCases.length : 0;
+  curTab = 'ui';
+  document.getElementById('vh').innerHTML = `
+    <div class="res-hdr">
+      <div>
+        <div class="res-title">${esc(d.featureTitle || d.featureKey)}</div>
+        <div class="res-src">Source: ${esc(d.source || '')}</div>
+      </div>
+      <div class="dl-btns">
+        <button class="btn-dl btn-xl" onclick="dlXL()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Excel</button>
+        <button class="btn-dl btn-pd" onclick="dlPDF()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>PDF</button>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="sc"><div class="sv">${ui}</div><div class="sl">UI Cases</div></div>
+      <div class="sc"><div class="sv">${api}</div><div class="sl">API Cases</div></div>
+      <div class="sc"><div class="sv">${d.summary?.byType?.Positive||0}</div><div class="sl">Positive</div></div>
+      <div class="sc"><div class="sv">${(d.summary?.byType?.Negative||0)+(d.summary?.byType?.Edge||0)}</div><div class="sl">Neg+Edge</div></div>
+    </div>
+    <div class="tabs">
+      <button class="tb active" id="t-ui" onclick="swTab('ui')">UI (${ui})</button>
+      <button class="tb" id="t-api" onclick="swTab('api')">API (${api})</button>
+      <button class="tb" id="t-tr" onclick="swTab('tr')">Traceability</button>
+      <button class="tb" id="t-gaps" onclick="swTab('gaps')">Gaps & Review</button>
+    </div>
+    <div id="tc" class="tw" style="flex:1;overflow:auto"></div>`;
+  swTab('ui');
+}
+
+function swTab(t) {
+  curTab = t;
+  ['ui','api','tr','gaps'].forEach(x => document.getElementById('t-'+x)?.classList.toggle('active', x===t));
+  const c = document.getElementById('tc');
+  if (!c || !curData) return;
+  const d = curData;
+  if (t === 'ui') {
+    c.innerHTML = Array.isArray(d.uiTestCases) && d.uiTestCases.length ? mkTable(d.uiTestCases) : '<div class="na">No UI test cases generated.</div>';
+  } else if (t === 'api') {
+    if (!Array.isArray(d.apiTestCases)) c.innerHTML = `<div class="na">${esc(String(d.apiTestCases||'Not applicable — no API details provided.'))}</div>`;
+    else if (!d.apiTestCases.length) c.innerHTML = '<div class="na">Not applicable — no API details provided.</div>';
+    else c.innerHTML = mkTable(d.apiTestCases);
+  } else if (t === 'tr') {
+    if (!d.traceability?.length) { c.innerHTML = '<div class="na">No traceability data.</div>'; return; }
+    c.innerHTML = `<table class="tct"><thead><tr><th>Req/AC ID</th><th>Requirement</th><th>Mapped TCs</th><th>Covered</th></tr></thead><tbody>${d.traceability.map(r=>`<tr><td><strong>${esc(r.reqId)}</strong></td><td>${esc(r.requirement)}</td><td style="font-size:10.5px">${(r.tcIds||[]).map(id=>`<code>${esc(id)}</code>`).join(' ')}</td><td style="text-align:center">${r.covered||''}</td></tr>`).join('')}</tbody></table>`;
+  } else {
+    const gate = d.humanReviewGate||{};
+    let html = '';
+    if (d.assumptions?.length) html += `<table class="tct" style="margin-bottom:13px"><thead><tr><th>#</th><th>Area</th><th>Finding</th><th>Question to Author</th></tr></thead><tbody>${d.assumptions.map(a=>`<tr><td>${a.id||''}</td><td>${esc(a.area||'')}</td><td>${esc(a.finding||'')}</td><td>${esc(a.question||'')}</td></tr>`).join('')}</tbody></table>`;
+    html += `<div class="rv-box"><strong>🔍 Human Review Gate</strong><br><strong>Assumed:</strong> ${esc(gate.assumed||'—')}<br><strong>Could not confirm:</strong> ${esc(gate.couldNotConfirm||'—')}<br><strong>Partial coverage:</strong> ${esc(gate.partialCoverage||'—')}</div>`;
+    c.innerHTML = html;
+  }
+}
+
+function mkTable(tcs) {
+  const ths = ['TC ID','Module','Scenario','Title','Pre-conditions','Steps','Data','Expected Result','Priority','Type'];
+  const rows = tcs.map(tc=>`<tr>
+    <td><code>${esc(tc.tcId||'')}</code></td>
+    <td>${esc(tc.module||'')}</td>
+    <td>${esc(tc.testScenario||'')}</td>
+    <td>${esc(tc.testCaseTitle||'')}</td>
+    <td>${esc(tc.preConditions||'')}</td>
+    <td style="white-space:pre-line;min-width:130px">${esc(tc.testSteps||'')}</td>
+    <td>${esc(tc.testData||'')}</td>
+    <td>${esc(tc.expectedResult||'')}</td>
+    <td>${pbadge(tc.priority)}</td>
+    <td>${tbadge(tc.type)}</td>
+  </tr>`).join('');
+  return `<table class="tct"><thead><tr>${ths.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+function pbadge(p){const m={P0:'bp0',P1:'bp1',P2:'bp2',P3:'bp3'};return`<span class="badge ${m[p]||''}">${esc(p||'')}</span>`}
+function tbadge(t){const m={Positive:'bpos',Negative:'bneg',Edge:'bedge'};return`<span class="badge ${m[t]||''}">${esc(t||'')}</span>`}
+
+// ── History ────────────────────────────────────
+async function loadHist() {
+  const el = document.getElementById('hlist');
+  el.innerHTML = '<p style="color:rgba(70,50,130,.5);font-size:13px;padding:20px">Loading…</p>';
+  try {
+    const items = await fetch('/api/history').then(r=>r.json());
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><div class="ei">📋</div><h2>No history yet</h2><p>Generated test cases will appear here.</p></div>'; return; }
+    el.innerHTML = items.map(i=>`<div class="hi"><h4>${esc(i.featureTitle||i.featureKey||'Unknown')}</h4><p>${esc(i.source||'')} · ${fmtDate(i.ts)}</p></div>`).join('');
+  } catch { el.innerHTML = '<p style="color:#b03020;font-size:13px;padding:20px">Failed to load history.</p>'; }
+}
+function fmtDate(ts){try{return new Date(ts).toLocaleString()}catch{return ts||''}}
+
+// ── Settings ───────────────────────────────────
+async function loadSets() {
+  try {
+    const s = await fetch('/api/settings').then(r=>r.json());
+    document.getElementById('sju').value = s.jiraUrl||'';
+    document.getElementById('sje').value = s.jiraEmail||'';
+    document.getElementById('sjt').value = s.jiraToken?'***':'';
+    document.getElementById('sgk').value = s.groqKey?'***':'';
+    document.getElementById('sgm').value = s.groqModel||'llama-3.3-70b-versatile';
+    document.getElementById('sou').value = s.ollamaUrl||'http://localhost:11434';
+    document.getElementById('som').value = s.ollamaModel||'llama3';
+    selP(s.llmProvider||'groq');
+  } catch {}
+}
+
+function selP(p) {
+  document.getElementById('og').classList.toggle('sel', p==='groq');
+  document.getElementById('oo').classList.toggle('sel', p==='ollama');
+  document.getElementById('gcfg').style.display = p==='groq'?'block':'none';
+  document.getElementById('ocfg').style.display = p==='ollama'?'block':'none';
+}
+
+async function saveSets() {
+  const prov = document.getElementById('og').classList.contains('sel') ? 'groq' : 'ollama';
+  const r = await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+    jiraUrl: document.getElementById('sju').value,
+    jiraEmail: document.getElementById('sje').value,
+    jiraToken: document.getElementById('sjt').value,
+    llmProvider: prov,
+    groqKey: document.getElementById('sgk').value,
+    groqModel: document.getElementById('sgm').value,
+    ollamaUrl: document.getElementById('sou').value,
+    ollamaModel: document.getElementById('som').value,
+  })}).then(r=>r.json());
+  msg('sst', r.ok, r.ok ? 'Settings saved!' : 'Save failed.');
+}
+
+async function testJira(btn) {
+  const orig = btn.innerHTML; btn.textContent = 'Testing…'; btn.disabled = true;
+  try { const r = await fetch('/api/test-jira',{method:'POST'}).then(r=>r.json()); msg('jst',r.ok,r.msg); }
+  catch { msg('jst',false,'Network error'); }
+  finally { btn.innerHTML = orig; btn.disabled = false; }
+}
+
+async function testLLM(btn) {
+  const orig = btn.innerHTML; btn.textContent = 'Testing…'; btn.disabled = true;
+  try { const r = await fetch('/api/test-llm',{method:'POST'}).then(r=>r.json()); msg('lst',r.ok,r.msg); }
+  catch { msg('lst',false,'Network error'); }
+  finally { btn.innerHTML = orig; btn.disabled = false; }
+}
+
+function msg(id,ok,text){const e=document.getElementById(id);if(!e)return;e.textContent=text;e.className='sm '+(ok?'ok':'er');setTimeout(()=>e.className='sm',5000)}
+
+// ── Exports ────────────────────────────────────
+async function dlXL() {
+  if (!curData) return;
+  try {
+    const res = await fetch('/api/export/excel', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(curData) });
+    if (!res.ok) throw new Error('Export failed');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url;
+    a.download = `${curData.featureKey||'TestCases'}_TestCases.xlsx`;
+    a.click(); URL.revokeObjectURL(url);
+  } catch(e) { alert('Excel export failed: ' + e.message); }
+}
+
+function dlPDF() {
+  if (!curData || !window.jspdf) { alert('PDF library not loaded yet. Try again.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
+  const d = curData;
+  doc.setFontSize(18); doc.setTextColor(58,43,120);
+  doc.text(`Test Cases: ${d.featureTitle || d.featureKey}`, 14, 18);
+  doc.setFontSize(10); doc.setTextColor(90,70,150);
+  doc.text(`Source: ${d.source||''} | Generated: ${new Date().toLocaleString()}`, 14, 25);
+  doc.setFontSize(11);
+  doc.text(`UI: ${d.summary?.totalUI||0} | API: ${d.summary?.totalAPI||0} | Positive: ${d.summary?.byType?.Positive||0} | Negative: ${d.summary?.byType?.Negative||0} | Edge: ${d.summary?.byType?.Edge||0}`, 14, 32);
+
+  const cols = ['TC ID','Module','Scenario','Title','Pre-conditions','Steps','Data','Expected Result','Priority','Type'];
+  const toRow = tc => [tc.tcId,tc.module,tc.testScenario,tc.testCaseTitle,tc.preConditions,tc.testSteps,tc.testData,tc.expectedResult,tc.priority,tc.type];
+  const hs = { fillColor:[124,107,232], textColor:255, fontStyle:'bold' };
+  const st = { fontSize:7, cellPadding:2, valign:'top' };
+  const cw = { 0:{cellWidth:24},1:{cellWidth:17},2:{cellWidth:28},3:{cellWidth:30},4:{cellWidth:27},5:{cellWidth:34},6:{cellWidth:21},7:{cellWidth:30},8:{cellWidth:14},9:{cellWidth:14} };
+
+  if (Array.isArray(d.uiTestCases) && d.uiTestCases.length) {
+    doc.setFontSize(13); doc.setTextColor(58,43,120); doc.text('UI Test Cases', 14, 42);
+    doc.autoTable({ startY:46, head:[cols], body:d.uiTestCases.map(toRow), styles:st, headStyles:hs, alternateRowStyles:{fillColor:[245,243,255]}, columnStyles:cw });
+  }
+  if (Array.isArray(d.apiTestCases) && d.apiTestCases.length) {
+    doc.addPage();
+    doc.setFontSize(13); doc.setTextColor(58,43,120); doc.text('API Test Cases', 14, 20);
+    doc.autoTable({ startY:24, head:[cols], body:d.apiTestCases.map(toRow), styles:st, headStyles:hs, alternateRowStyles:{fillColor:[245,243,255]}, columnStyles:cw });
+  }
+  doc.save(`${d.featureKey||'TestCases'}_TestCases.pdf`);
+}
+
+// ── Util ───────────────────────────────────────
+function esc(s){if(typeof s!=='string')return'';return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+// ── Init ───────────────────────────────────────
+loadSets();
+</script>
+</body>
+</html>

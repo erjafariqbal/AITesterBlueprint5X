@@ -1,0 +1,6 @@
+node_modules/
+settings.json
+history.json
+*.xlsx
+*.pdf
+.DS_Store
